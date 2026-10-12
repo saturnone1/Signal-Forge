@@ -19,6 +19,7 @@ $env:CI_SERVER_URL = 'https://127.0.0.1:18443'
 $env:CI_SERVER_TOKEN = $credential.GetNetworkCredential().Password
 try {
     & $binary register --non-interactive --config $config --executor shell --shell pwsh --name 'signal-forge-local-windows' `
+        --clone-url 'https://127.0.0.1:18443' `
         --tls-ca-file (Join-Path $repo 'artifacts/infrastructure/private/ca.crt') `
         --builds-dir (Join-Path $runnerRoot 'builds') --cache-dir (Join-Path $runnerRoot 'cache')
     if ($LASTEXITCODE -ne 0) { throw 'Windows Runner 등록에 실패했습니다.' }

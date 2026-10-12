@@ -72,4 +72,8 @@ foreach ($secret in @('mits3-local-tls', 'harbor-admin')) {
 }
 & helm upgrade --install harbor signal-forge-harbor/harbor --version 1.19.2 --kube-context $context --namespace $namespace -f (Join-Path $repo 'k8s/infrastructure/harbor-values.yaml')
 if ($LASTEXITCODE -ne 0) { throw 'Harbor 설치에 실패했습니다.' }
+$serviceIp = (& kubectl --context $context -n $namespace get service harbor -o 'jsonpath={.spec.clusterIP}') -join ''
+if ($LASTEXITCODE -ne 0 -or $serviceIp -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw 'Harbor 서비스 주소를 확인하지 못했습니다.' }
+& kubectl --context $context -n $namespace create configmap harbor-service-address "--from-literal=ip=$serviceIp" --dry-run=client -o json | & kubectl --context $context apply -f -
+if ($LASTEXITCODE -ne 0) { throw 'Harbor 서비스 주소 기록에 실패했습니다.' }
 Write-Host '검증용 Harbor 설치를 요청했습니다. 비밀번호는 출력하지 않았으며 시스템 인증서 신뢰 설정도 변경하지 않았습니다.'

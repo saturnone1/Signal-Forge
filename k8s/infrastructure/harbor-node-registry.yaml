@@ -1,0 +1,66 @@
+# Docker Desktop 검증 노드의 Harbor 전용 DNS·CA 설정. 다른 레지스트리나 Windows 신뢰 저장소는 수정하지 않는다.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: harbor-node-registry, namespace: mits3-ci }
+data:
+  hosts.toml: |
+    server = "https://harbor.mits3.internal"
+    [host."https://harbor.mits3.internal"]
+      capabilities = ["pull", "resolve"]
+      ca = "/etc/containerd/certs.d/harbor.mits3.internal/ca.crt"
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: { name: harbor-node-registry, namespace: mits3-ci }
+spec:
+  selector: { matchLabels: { app: harbor-node-registry } }
+  template:
+    metadata: { labels: { app: harbor-node-registry } }
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: { kubernetes.io/os: linux }
+      tolerations:
+        - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+      initContainers:
+        - name: configure
+          image: busybox:1.37
+          command: [sh, -ec]
+          args:
+            - |
+              grep -q 'config_path.*"/etc/containerd/certs.d"' /node/config.toml
+              cp /config/hosts.toml /registry/hosts.toml
+              cp /ca/ca.crt /registry/ca.crt
+              if grep -q 'harbor.mits3.internal' /node-hosts; then
+                grep -q "^${HARBOR_IP}[[:space:]].*harbor.mits3.internal" /node-hosts || exit 1
+              else
+                printf '\n%s harbor.mits3.internal\n' "$HARBOR_IP" >> /node-hosts
+              fi
+          env:
+            - name: HARBOR_IP
+              valueFrom: { configMapKeyRef: { name: harbor-service-address, key: ip } }
+          securityContext: { runAsUser: 0, allowPrivilegeEscalation: false }
+          volumeMounts:
+            - { name: node-config, mountPath: /node, readOnly: true }
+            - { name: registry, mountPath: /registry }
+            - { name: node-hosts, mountPath: /node-hosts }
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: ca, mountPath: /ca, readOnly: true }
+      containers:
+        - name: status
+          image: busybox:1.37
+          command: [sh, -c, 'sleep 2147483647']
+          securityContext: { runAsNonRoot: true, runAsUser: 1000, allowPrivilegeEscalation: false }
+          resources:
+            requests: { cpu: 1m, memory: 8Mi }
+            limits: { memory: 16Mi }
+      volumes:
+        - name: node-config
+          hostPath: { path: /etc/containerd, type: Directory }
+        - name: registry
+          hostPath: { path: /etc/containerd/certs.d/harbor.mits3.internal, type: DirectoryOrCreate }
+        - name: node-hosts
+          hostPath: { path: /etc/hosts, type: File }
+        - name: config
+          configMap: { name: harbor-node-registry }
+        - name: ca
+          configMap: { name: mits3-local-ca }

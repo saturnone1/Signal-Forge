@@ -46,7 +46,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw '이미지 전송 Pod 생성에 실패했습니다.' }
     & kubectl --context $context -n $namespace wait --for=condition=Ready "pod/$name" --timeout=180s
     if ($LASTEXITCODE -ne 0) { throw '이미지 전송 Pod가 준비되지 않았습니다.' }
-    & kubectl --context $context -n $namespace cp $archive "${name}:/work/image.tar"
+    # Windows 드라이브의 콜론을 kubectl이 원격 Pod 구분자로 해석하지 않도록 로컬 상대 경로를 사용한다.
+    Push-Location $scratch
+    try { & kubectl --context $context -n $namespace cp image.tar "${name}:/work/image.tar" }
+    finally { Pop-Location }
     if ($LASTEXITCODE -ne 0) { throw '이미지 보관 파일 전송에 실패했습니다.' }
     & kubectl --context $context -n $namespace exec $name -- skopeo copy --authfile /auth/config.json --dest-cert-dir /auth "docker-archive:/work/image.tar" "docker://$Image"
     if ($LASTEXITCODE -ne 0) { throw 'TLS 검증을 적용한 Harbor 이미지 전송에 실패했습니다.' }
