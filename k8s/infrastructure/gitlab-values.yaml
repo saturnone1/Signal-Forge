@@ -1,0 +1,82 @@
+# 로컬 기능 검증 전용. 운영 HA·백업·메일·외부 DB 정책을 대체하지 않는다.
+global:
+  edition: ce
+  hosts:
+    domain: mits3.internal
+    https: true
+    gitlab:
+      name: gitlab.mits3.internal
+  # 이미지는 Harbor에 보관한다. 앱 설정에서도 내장 Registry 기능을 함께 비활성화한다.
+  registry:
+    enabled: false
+  gatewayApi:
+    enabled: false
+    installEnvoy: false
+    configureCertmanager: false
+  ingress:
+    enabled: false
+    configureCertmanager: false
+  psql:
+    host: gitlab-postgres
+    port: 5432
+    username: gitlab
+    database: gitlabhq_production
+    password:
+      secret: gitlab-postgres
+      key: password
+  redis:
+    host: gitlab-redis
+    port: 6379
+    auth:
+      enabled: true
+      secret: gitlab-redis
+      key: password
+  kas:
+    enabled: false
+  appConfig:
+    object_store:
+      enabled: true
+      proxy_download: true
+      connection:
+        secret: gitlab-object-storage
+        key: connection
+installCertmanager: false
+nginx-ingress:
+  enabled: false
+prometheus:
+  install: false
+gitlab-runner:
+  install: false
+registry:
+  enabled: false
+gitlab:
+  kas:
+    enabled: false
+    image:
+      tag: v19.4.2@sha256:064d74a068fbde4aff7beb591f1b7ff4dcddb258b9d6998b2e080d4bcb85ce04
+  toolbox:
+    image:
+      tag: v19.4.2@sha256:67a84a42a4ce2f4b56b51a2cb96e9136840b695c05ae33e7f917e91b0bc60ed8
+  migrations:
+    image:
+      tag: v19.4.2@sha256:67a84a42a4ce2f4b56b51a2cb96e9136840b695c05ae33e7f917e91b0bc60ed8
+  webservice:
+    image:
+      tag: v19.4.2@sha256:87befa1541394e527344b52ab4fdf44ffb7c4a5551400a21bb902b23ff98143f
+    workhorse:
+      tag: v19.4.2@sha256:0de62ea8f36e8e7c66510377883b59f305da4a84f4a4f93ce31b5bcf8d31b3d1
+    minReplicas: 1
+    maxReplicas: 1
+    workerProcesses: 1
+    resources:
+      requests: { cpu: 300m, memory: 1536Mi }
+      limits: { memory: 4Gi }
+  sidekiq:
+    image:
+      tag: v19.4.2@sha256:6658f7364d9967981c622e6ce7238b57c766d29deb9f9ca21d25b31350ade58c
+    minReplicas: 1
+    maxReplicas: 1
+  gitaly:
+    persistence:
+      storageClass: standard
+      size: 5Gi

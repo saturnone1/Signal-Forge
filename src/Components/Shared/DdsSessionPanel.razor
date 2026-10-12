@@ -397,17 +397,8 @@ else
                                           Margin="Margin.Dense" Variant="Variant.Outlined" />
                         </MudItem>
                         <MudItem xs="12" sm="6">
-                            <MudSelect T="string" Label="토픽" Value="@editor.TopicName"
-                                       ValueChanged="@((string topicName) => OnScenarioStepTopicChanged(editor, topicName))"
-                                       Variant="Variant.Outlined" Margin="Margin.Dense"
-                                       Class="wb-select wb-select--comfortable wb-select--ellipsis">
-                                @foreach (var t in Session.Topics)
-                                {
-                                    <MudSelectItem T="string" Value="@t.TopicName">
-                                        @($"{t.TopicName} · {t.TypeName}")
-                                    </MudSelectItem>
-                                }
-                            </MudSelect>
+                            <DdsModuleMessageSelect Items="_publishChoices" Label="송신 토픽" Value="@editor.TopicName"
+                                ValueChanged="@((string topicName) => OnScenarioStepTopicChanged(editor, topicName))" />
                         </MudItem>
                         <MudItem xs="12" sm="6">
                             <MudSelect T="DdsStepMode" @bind-Value="editor.Mode" Label="실행 방식"
@@ -456,15 +447,9 @@ else
                         else if (editor.Mode == DdsStepMode.OnIncoming)
                         {
                             <MudItem xs="12" sm="4">
-                                <MudSelect T="string" Label="매칭 source 토픽"
-                                           Value="@editor.MatchTopicName"
-                                           ValueChanged="@((string? topicName) => OnScenarioStepMatchTopicChanged(editor, topicName))"
-                                           Variant="Variant.Outlined" Margin="Margin.Dense">
-                                    @foreach (var t in Session.Topics)
-                                    {
-                                        <MudSelectItem T="string" Value="@t.TopicName">@t.TopicName</MudSelectItem>
-                                    }
-                                </MudSelect>
+                                <DdsModuleMessageSelect Items="_receiveChoices" Label="반응할 수신 토픽" Value="@editor.MatchTopicName"
+                                    ValueChanged="@((string topicName) => OnScenarioStepMatchTopicChanged(editor, topicName))" />
+                                <MudButton Size="Size.Small" OnClick="@(() => OnScenarioStepMatchTopicChanged(editor, null))">전체 수신 토픽에 반응</MudButton>
                             </MudItem>
                             <MudItem xs="12" sm="4">
                                 <MudNumericField @bind-Value="editor.MinFireIntervalMs" Label="최소 발행 간격(ms)"
@@ -552,7 +537,15 @@ else
                     </div>
 
                     <div class="wb-scroll wb-topic-picker-list">
-                        @foreach (var topic in ReceivableTopics)
+                        @foreach (var group in _receiveTopicGroups)
+                        {
+                            <details open class="wb-subpanel mb-2 pa-2" data-dds-receive-module="@group.Key">
+                                <summary class="wb-panel-heading">@group.Key · @group.Count()개 토픽</summary>
+                                <div class="d-flex justify-end" style="gap:8px;">
+                                    <MudButton Size="Size.Small" OnClick="@(() => SelectSubscriptionModule(group, true))">이 모듈 전체선택</MudButton>
+                                    <MudButton Size="Size.Small" OnClick="@(() => SelectSubscriptionModule(group, false))">이 모듈 전체해제</MudButton>
+                                </div>
+                        @foreach (var topic in group)
                         {
                             var isActive = ActiveSubscriptions.Any(s => s.TopicName == topic.TopicName);
                             <div class="wb-subpanel mb-2 pa-3">
@@ -571,6 +564,8 @@ else
                                     }
                                 </div>
                             </div>
+                        }
+                            </details>
                         }
                     </div>
 
@@ -627,6 +622,9 @@ else
     private readonly HashSet<string> _selectedSubscriptionTopics = [];
     private readonly Dictionary<string, List<SchemaField>> _scenarioStepSchemaFields = [];
     private IReadOnlyList<DdsTopicConfig> _receivableTopics = [];
+    private IReadOnlyList<IGrouping<string, DdsTopicConfig>> _receiveTopicGroups = [];
+    private IReadOnlyList<DdsMessageChoice> _publishChoices = [];
+    private IReadOnlyList<DdsMessageChoice> _receiveChoices = [];
     private IReadOnlyList<DdsSubscriptionInfo> _activeSubscriptions = [];
     private IReadOnlyList<DdsSubscriptionInfo> _receivingSubscriptions = [];
     private IReadOnlyList<DdsOutboundEntry> _recentOutbound = [];
@@ -786,6 +784,9 @@ else
         {
             _snapshotSessionId = null;
             _receivableTopics = [];
+            _receiveTopicGroups = [];
+            _publishChoices = [];
+            _receiveChoices = [];
             RefreshRuntimeSnapshots();
             return;
         }
@@ -796,6 +797,14 @@ else
             // 짧은 별칭과 정규화된 이름은 같은 정의를 가리킨다. 세션 스냅샷 변경 때만 고유 타입을 집계한다.
             _distinctTypeCount = Session.Types.Values.DistinctBy(type => type.QualifiedName ?? type.Name, StringComparer.Ordinal).Count();
             _receivableTopics = Session.Topics.Where(topic => topic.Direction != DdsTopicDirection.Publish).ToList();
+            _receiveTopicGroups = _receivableTopics.GroupBy(topic => DdsMessageSelection.ModulePath(topic.TypeName), StringComparer.Ordinal)
+                .OrderBy(group => group.Key, StringComparer.Ordinal).ToArray();
+            _publishChoices = DdsMessageSelection.Topics(Session.Topics, DdsTopicDirection.Publish);
+            _receiveChoices = DdsMessageSelection.Topics(Session.Topics, DdsTopicDirection.Subscribe);
+            // 다른 세션의 선택과 편집 상태가 새 세션에 남지 않도록 스냅샷 전환 시 초기화한다.
+            _selectedSubscriptionTopics.Clear();
+            _editingScenarioStep = null;
+            _scenarioDraftTopic = null;
             RestoreAutomationState();
         }
         RefreshRuntimeSnapshots();
@@ -1173,6 +1182,15 @@ else
             _selectedSubscriptionTopics.Add(topic.TopicName);
     }
 
+    private void SelectSubscriptionModule(IEnumerable<DdsTopicConfig> topics, bool selected)
+    {
+        foreach (var topic in topics)
+        {
+            if (selected) _selectedSubscriptionTopics.Add(topic.TopicName);
+            else _selectedSubscriptionTopics.Remove(topic.TopicName);
+        }
+    }
+
     private void OnScenarioDraftTopicChanged(string topicName)
     {
         _scenarioDraftTopicName = topicName;
@@ -1317,10 +1335,10 @@ else
     {
         if (Session == null) return;
 
-        step.TopicName = topicName;
         var topic = Session.Topics.FirstOrDefault(t => t.TopicName == topicName);
-        if (topic == null) return;
+        if (topic == null || topic.Direction == DdsTopicDirection.Subscribe || step.TopicName == topicName) return;
 
+        step.TopicName = topicName;
         step.TypeName = topic.TypeName;
         step.QosProfileName = topic.QosProfileName;
         step.JsonPayload = CreateDefaultScenarioPayloadJson(topic.TypeName);

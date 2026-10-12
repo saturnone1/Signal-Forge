@@ -1,0 +1,60 @@
+@using ASAP.Dds
+
+<div class="d-flex flex-wrap" style="gap:8px; width:100%;" data-dds-module-picker>
+    <MudSelect T="string" Label="XML 모듈" Value="@_selectedModule" ValueChanged="SelectModule"
+               Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(Items.Count == 0)" Style="flex:1 1 140px;">
+        @foreach (var module in _modules)
+        {
+            <MudSelectItem T="string" Value="@module">@module</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="string" Label="@Label" Value="@Value" ValueChanged="SelectMessage"
+               Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_visibleItems.Count == 0)" Style="flex:2 1 220px;">
+        @foreach (var item in _visibleItems)
+        {
+            <MudSelectItem T="string" Value="@item.Value">@item.Label</MudSelectItem>
+        }
+    </MudSelect>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DdsMessageChoice> Items { get; set; } = [];
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public string Label { get; set; } = "메시지 타입";
+    private IReadOnlyList<DdsMessageChoice>? _previousItems;
+    private IReadOnlyList<string> _modules = [];
+    private IReadOnlyList<DdsMessageChoice> _visibleItems = [];
+    private string? _selectedModule;
+
+    protected override void OnParametersSet()
+    {
+        var itemsChanged = !ReferenceEquals(_previousItems, Items);
+        if (itemsChanged)
+        {
+            _previousItems = Items;
+            _modules = Items.Select(item => item.XmlModule).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        }
+        // 기존 토픽이나 저장된 단계는 표시만 동기화한다. 렌더링 때문에 payload를 초기화하지 않는다.
+        var selected = Items.FirstOrDefault(item => item.Value == Value);
+        var nextModule = selected?.XmlModule ?? (_modules.Contains(_selectedModule ?? "", StringComparer.Ordinal) ? _selectedModule : _modules.FirstOrDefault());
+        if (nextModule != _selectedModule || itemsChanged)
+        {
+            _selectedModule = nextModule;
+            _visibleItems = Items.Where(item => item.XmlModule == _selectedModule).ToArray();
+        }
+    }
+
+    private async Task SelectModule(string module)
+    {
+        if (module == _selectedModule) return;
+        _selectedModule = module;
+        _visibleItems = Items.Where(item => item.XmlModule == module).ToArray();
+        // 명시적으로 모듈을 바꾸었을 때만 그 하위 첫 메시지를 선택한다.
+        if (_visibleItems.FirstOrDefault() is { } first && first.Value != Value)
+            await ValueChanged.InvokeAsync(first.Value);
+    }
+
+    private Task SelectMessage(string value) => value != Value && _visibleItems.Any(item => item.Value == value)
+        ? ValueChanged.InvokeAsync(value) : Task.CompletedTask;
+}

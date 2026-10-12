@@ -82,7 +82,8 @@ var importedFiles = DdsProfileFiles.CreateProfile("imported contract", new Dicti
     ["connection.json"] = DdsProfileFiles.ExportConnection(new DdsXmlProfile { ModuleName = "DDSSim", TopicSettingsJson = sampleTopics }),
     ["qos_profiles.xml"] = qosXml,
 });
-Check(importedFiles.DdsSimXml == sampleTypes && importedFiles.TopicSettingsJson == sampleTopics &&
+// 서브모듈 체크아웃의 CRLF/LF 차이는 계약 변경이 아니다. XML 구조를 비교한다.
+Check(XNode.DeepEquals(XDocument.Parse(importedFiles.DdsSimXml), XDocument.Parse(sampleTypes)) && importedFiles.TopicSettingsJson == sampleTopics &&
       importedFiles.QosProfilesXml == qosXml,
       "JSON 연결 설정과 QoS 가져오기");
 ExpectFailure(

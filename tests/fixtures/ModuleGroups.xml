@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dds xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="rti_dds_profiles.xsd">
+  <types>
+    <module name="STRUCT">
+      <struct name="StructPacket">
+        <member name="Counter" type="uint64" />
+      </struct>
+    </module>
+    <module name="MSG">
+      <struct name="MsgPacket">
+        <member name="Counter" type="uint64" />
+      </struct>
+    </module>
+  </types>
+</dds>

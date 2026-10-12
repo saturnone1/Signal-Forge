@@ -1,0 +1,6 @@
+<Project>
+  <!-- 모든 앱·검사 프로젝트가 같은 고정 커밋의 DDSClient를 참조한다. 부모 폴더는 요구하지 않는다. -->
+  <PropertyGroup>
+    <DDSClientRoot Condition="'$(DDSClientRoot)' == ''">$(MSBuildThisFileDirectory)../dependencies/DDSClient/DDS_Nuget</DDSClientRoot>
+  </PropertyGroup>
+</Project>

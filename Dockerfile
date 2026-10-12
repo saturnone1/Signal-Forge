@@ -1,10 +1,8 @@
-# From the parent directory: docker build -f Signal-Forge/Dockerfile -t signal-forge:ddsclient .
-# Context is filtered by Dockerfile.dockerignore. No credentials or running app data are copied.
+# Signal Forge 폴더에서 실행: docker build -t signal-forge:ddsclient .
+# 먼저 eng/prepare-ddsclient.ps1 또는 .sh로 고정 커밋의 메시지 코드를 생성한다.
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS sources
 WORKDIR /src/Signal-Forge
-COPY Signal-Forge/ /src/Signal-Forge/
-COPY DDSClient/DDS_Nuget/ /src/DDSClient/DDS_Nuget/
-COPY DDSClient/definitions/ /src/DDSClient/definitions/
+COPY . /src/Signal-Forge/
 ARG DDS_MODULE_SELECTION=
 
 FROM sources AS build

@@ -1,0 +1,142 @@
+# 검증용 GitLab 전용 DB·캐시·객체 저장소. 기존 앱의 DB·볼륨은 사용하지 않는다.
+apiVersion: v1
+kind: Service
+metadata: { name: gitlab-postgres, namespace: mits3-ci }
+spec:
+  selector: { app: gitlab-postgres }
+  ports: [{ port: 5432, targetPort: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: gitlab-postgres, namespace: mits3-ci }
+spec:
+  serviceName: gitlab-postgres
+  replicas: 1
+  selector: { matchLabels: { app: gitlab-postgres } }
+  template:
+    metadata: { labels: { app: gitlab-postgres } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          # GitLab의 대규모 단일 트랜잭션 스키마 생성에 필요한 DDL 잠금 수를 확보한다.
+          args: [postgres, -c, max_locks_per_transaction=4096]
+          env:
+            - { name: POSTGRES_USER, value: gitlab }
+            - { name: POSTGRES_DB, value: gitlabhq_production }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: gitlab-postgres, key: password } }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe:
+            exec: { command: [pg_isready, -U, gitlab, -d, gitlabhq_production] }
+            initialDelaySeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: standard
+        resources: { requests: { storage: 3Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: gitlab-redis, namespace: mits3-ci }
+spec:
+  selector: { app: gitlab-redis }
+  ports: [{ port: 6379, targetPort: 6379 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: gitlab-redis, namespace: mits3-ci }
+spec:
+  serviceName: gitlab-redis
+  replicas: 1
+  selector: { matchLabels: { app: gitlab-redis } }
+  template:
+    metadata: { labels: { app: gitlab-redis } }
+    spec:
+      containers:
+        - name: valkey
+          image: valkey/valkey:8
+          command: [sh, -c]
+          args: ['exec valkey-server --appendonly yes --requirepass "$REDIS_PASSWORD"']
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom: { secretKeyRef: { name: gitlab-redis, key: password } }
+          ports: [{ containerPort: 6379 }]
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: standard
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: gitlab-minio, namespace: mits3-ci }
+spec:
+  selector: { app: gitlab-minio }
+  ports: [{ port: 9000, targetPort: 9000 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: gitlab-minio, namespace: mits3-ci }
+spec:
+  serviceName: gitlab-minio
+  replicas: 1
+  selector: { matchLabels: { app: gitlab-minio } }
+  template:
+    metadata: { labels: { app: gitlab-minio } }
+    spec:
+      containers:
+        - name: minio
+          # 공식 CE 이미지 태그가 내려가지 않아 로컬에서 검증한 커뮤니티 빌드를 digest로 고정한다.
+          image: pgsty/minio@sha256:a72bf37c235a83a73890d2a46c5b36801fed61c335175e0396070bf84a8bbb98
+          args: [server, /data]
+          env:
+            - { name: MINIO_ROOT_USER, value: gitlab }
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: gitlab-minio, key: password } }
+          ports: [{ containerPort: 9000 }]
+          readinessProbe:
+            httpGet: { path: /minio/health/ready, port: 9000 }
+            initialDelaySeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: standard
+        resources: { requests: { storage: 5Gi } }
+---
+apiVersion: batch/v1
+kind: Job
+metadata: { name: gitlab-storage-init, namespace: mits3-ci }
+spec:
+  backoffLimit: 12
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: buckets
+          image: pgsty/minio@sha256:a72bf37c235a83a73890d2a46c5b36801fed61c335175e0396070bf84a8bbb98
+          command: [sh, -c]
+          args:
+            - >-
+              /usr/bin/mc alias set local http://gitlab-minio:9000 gitlab "$MINIO_ROOT_PASSWORD" >/dev/null &&
+              for bucket in git-lfs gitlab-artifacts gitlab-uploads gitlab-packages gitlab-mr-diffs gitlab-terraform-state gitlab-ci-secure-files gitlab-dependency-proxy gitlab-pages gitlab-backups gitlab-tmp;
+              do /usr/bin/mc mb --ignore-existing "local/$bucket" || exit; done
+          env:
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: gitlab-minio, key: password } }

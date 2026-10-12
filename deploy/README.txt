@@ -19,15 +19,16 @@ Linux에서 실행:
   ./deployment/start.ps1 -LicenseFile C:/path/to/rti_license.dat -ProjectName signal-forge-b -Port 5238
 각 프로젝트의 데이터 볼륨과 쿠키 식별자는 자동으로 분리됩니다.
 같은 메시지 모듈·토픽·타입·도메인·호환 QoS로 설정하고 수신을 먼저 시작하세요.
-멀티캐스트 Discovery 기본 주소는 239.255.0.1입니다.
+Discovery 주소와 전송 방식은 새 세션의 QoS·망 설정을 따릅니다.
 HTTP는 로컬에만 공개됩니다. 외부 공개 전 인증·방화벽을 검토하세요.
 쿠키 식별자는 Compose 프로젝트 이름을 사용합니다. 업그레이드 시 프로젝트 이름을 유지하세요.
 
 폐쇄망에서 소스 재빌드:
-  source/DDSClient-source.zip을 source 아래에 풉니다(source/DDSClient 생성).
+  source/DDSClient-source.zip을 source/Signal-Forge/dependencies 아래에 풉니다.
+  결과 경로는 source/Signal-Forge/dependencies/DDSClient여야 합니다.
   docker load -i deployment/signal-forge-images.tar
-  cd source
-  docker build --pull=false --network none --target final -f Signal-Forge/Dockerfile -t signal-forge:rebuilt .
+  cd source/Signal-Forge
+  docker build --pull=false --network none --target final -t signal-forge:rebuilt .
 
 재빌드한 이미지로 실행하려면 SIGNAL_FORGE_IMAGE=signal-forge:rebuilt를 설정하세요.
 이미지 파일에는 실행 앱·.NET SDK·ASP.NET 기반 이미지가 들어 있습니다.

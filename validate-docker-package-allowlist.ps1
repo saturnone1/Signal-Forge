@@ -41,8 +41,8 @@ $requiredPackages = @(
 
 $allowlistedPackages = @(
     Get-Content $DockerIgnorePath |
-        Where-Object { $_ -like '!Signal-Forge/packages/*.nupkg' } |
-        ForEach-Object { ($_ -replace '^!Signal-Forge/packages/', '').Trim().ToLowerInvariant() } |
+        Where-Object { $_ -like '!packages/*.nupkg' } |
+        ForEach-Object { ($_ -replace '^!packages/', '').Trim().ToLowerInvariant() } |
         Sort-Object -Unique
 )
 

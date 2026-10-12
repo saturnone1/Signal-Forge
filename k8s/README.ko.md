@@ -1,10 +1,10 @@
 # Signal Forge 에어갭 Kubernetes 설치
 
-이 번들은 검증된 `signal-forge:2026.08.30` 컨테이너 이미지와 Kubernetes 배포 설정을 함께 제공합니다.
+새로 빌드한 Signal Forge 이미지와 Kubernetes 배포 설정을 사용합니다. 현재 manifest는 템플릿이며 실제 Kubernetes 배포 검증은 별도로 필요합니다.
 
 ## 구성
 
-- `signal-forge-image-2026.08.30.tar.gz`: 오프라인 컨테이너 이미지
+- 반입 이미지 tar: 새로 빌드·검증한 이미지 또는 Harbor에서 가져올 이미지
 - `signal-forge.yaml`: Namespace, PVC, Deployment, Service
 - `secret.example.yaml`: 선택형 HTTP Basic 인증 예시
 - `install-airgap.sh`: 이미지 가져오기 및 배포
@@ -24,24 +24,24 @@ Signal Forge는 DDS 네트워크를 노드 NIC에 직접 연결하기 위해 `ho
 ## 설치
 
 ```bash
-cd signal-forge-airgap-2026-08-30
-sha256sum -c SHA256SUMS
+# Namespace와 rti-license·harbor-pull Secret을 먼저 준비합니다.
 chmod +x install-airgap.sh verify.sh
-./install-airgap.sh
+./install-airgap.sh /path/to/images.tar harbor.mits3.internal/mits3/signal-forge:실제커밋태그
 ```
 
 설치 스크립트는 사용 가능한 런타임을 순서대로 확인해 이미지를 가져오고 `signal-forge.yaml`을 적용합니다. 수동 설치가 필요하면 다음 중 환경에 맞는 명령을 사용합니다.
 
 ```bash
 # k3s
-sudo k3s ctr images import signal-forge-image-2026.08.30.tar.gz
+sudo k3s ctr images import /path/to/images.tar
 
 # 일반 containerd Kubernetes
-sudo ctr -n k8s.io images import signal-forge-image-2026.08.30.tar.gz
+sudo ctr -n k8s.io images import /path/to/images.tar
 
 # Docker 런타임
-docker load -i signal-forge-image-2026.08.30.tar.gz
+docker load -i /path/to/images.tar
 
+# signal-forge.yaml의 REPLACE_WITH_COMMIT_SHA를 실제 이미지 태그로 바꾼 뒤 적용합니다.
 kubectl apply -f signal-forge.yaml
 kubectl -n signal-forge rollout status deployment/signal-forge --timeout=180s
 ```
@@ -74,6 +74,9 @@ curl http://192.168.0.11:5226/health
 ## 데이터와 업데이트
 
 - DDS 프로필과 Data Protection 키는 PVC의 `/app/data`에 유지됩니다.
+- 외부 메시지 모듈 DLL·대응 XML은 `/app/data/modules`에 배치합니다. `SIGNAL_FORGE_MODULE_DIRECTORY`가 이 경로를 지정합니다.
+- RTI 라이선스는 `rti-license` Secret의 `rti_license.dat` 키를 `/run/rti/rti_license.dat`에 읽기 전용으로 마운트합니다.
+- Harbor 비공개 이미지에는 `harbor-pull` Secret을 준비해야 합니다. GitLab CI에서 push하는 계정과 Pod의 pull 계정은 필요한 권한만 부여합니다.
 - 프로필 저장소는 단일 writer 전제이므로 `replicas: 1`과 `Recreate` 전략을 유지하십시오.
 - 업데이트할 때 새 이미지를 각 대상 노드에 가져오고 manifest의 image 태그를 변경한 후 다시 적용합니다.
 - PVC 백업 없이 Namespace/PVC를 삭제하지 마십시오.

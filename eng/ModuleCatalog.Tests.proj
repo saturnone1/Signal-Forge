@@ -1,7 +1,7 @@
 <Project>
+  <Import Project="DdsClientReference.props" />
   <PropertyGroup>
     <DdsUseDefaultModules>false</DdsUseDefaultModules>
-    <DDSClientRoot>$(MSBuildThisFileDirectory)../../DDSClient/DDS_Nuget</DDSClientRoot>
     <IntermediateOutputPath>$(MSBuildThisFileDirectory)../artifacts/catalog-tests/</IntermediateOutputPath>
     <ModuleContract>$(DDSClientRoot)/../definitions/DDSSim.xml</ModuleContract>
     <ModuleContract Condition="'$(InjectMismatch)' == 'true'">$(DDSClientRoot)/../definitions/Telemetry.xml</ModuleContract>

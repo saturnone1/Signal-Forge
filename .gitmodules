@@ -1,0 +1,3 @@
+[submodule "dependencies/DDSClient"]
+	path = dependencies/DDSClient
+	url = ../ddsclient.git

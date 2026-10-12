@@ -1,0 +1,54 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: gitlab-https-config, namespace: mits3-ci }
+data:
+  default.conf: |
+    server {
+      listen 443 ssl;
+      server_name gitlab.mits3.internal;
+      ssl_certificate /certs/tls.crt;
+      ssl_certificate_key /certs/tls.key;
+      ssl_protocols TLSv1.2 TLSv1.3;
+      client_max_body_size 512m;
+      location / {
+        proxy_pass http://gitlab-webservice-default:8181;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Ssl on;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 300s;
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: gitlab-https, namespace: mits3-ci }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: gitlab-https } }
+  template:
+    metadata: { labels: { app: gitlab-https } }
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.28-alpine
+          ports: [{ containerPort: 443 }]
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          volumeMounts:
+            - { name: config, mountPath: /etc/nginx/conf.d, readOnly: true }
+            - { name: certs, mountPath: /certs, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: gitlab-https-config }
+        - name: certs
+          secret: { secretName: mits3-local-tls }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: gitlab-https, namespace: mits3-ci }
+spec:
+  selector: { app: gitlab-https }
+  ports: [{ port: 443, targetPort: 443 }]

@@ -5,11 +5,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <DdsCopyModuleAssembliesToRoot>true</DdsCopyModuleAssembliesToRoot>
-    <DDSClientRoot>$(MSBuildThisFileDirectory)../../../DDSClient/DDS_Nuget</DDSClientRoot>
   </PropertyGroup>
+  <Import Project="../../eng/DdsClientReference.props" />
   <ItemGroup>
     <ProjectReference Include="../../ASAP.csproj" />
-    <EmbeddedResource Include="../../../DDSClient/definitions/qos_profiles.xml" LogicalName="Tests.DDSClient.qos_profiles.xml" />
+    <EmbeddedResource Include="$(DDSClientRoot)/../definitions/qos_profiles.xml" LogicalName="Tests.DDSClient.qos_profiles.xml" />
+    <EmbeddedResource Include="../../src/Components/Shared/DdsSessionCreateForm.razor" LogicalName="Tests.ProfileForm.razor" />
   </ItemGroup>
   <Import Project="../../eng/BuiltModules.targets" />
 </Project>

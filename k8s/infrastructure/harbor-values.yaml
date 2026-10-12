@@ -1,0 +1,30 @@
+# 로컬 CI 검증 전용. 운영 환경은 조직 인증서·스토리지·백업·스캐너 정책으로 별도 구성한다.
+expose:
+  type: clusterIP
+  tls:
+    enabled: true
+    certSource: secret
+    secret:
+      secretName: mits3-local-tls
+externalURL: https://harbor.mits3.internal
+existingSecretAdminPassword: harbor-admin
+existingSecretAdminPasswordKey: password
+persistence:
+  enabled: true
+  persistentVolumeClaim:
+    registry:
+      storageClass: standard
+      size: 10Gi
+    jobservice:
+      jobLog:
+        storageClass: standard
+        size: 1Gi
+    database:
+      storageClass: standard
+      size: 1Gi
+    redis:
+      storageClass: standard
+      size: 1Gi
+# 로컬 테스트에서는 인터넷 취약점 DB 다운로드를 생략한다. 운영에서는 스캔 정책을 별도로 활성화한다.
+trivy:
+  enabled: false

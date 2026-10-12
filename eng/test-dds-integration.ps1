@@ -4,7 +4,7 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if ($RuntimeStress -and -not $Docker) { throw '실제 DDS 부하·종료 실패 검증은 -Docker 격리 환경에서 실행하세요.' }
 if ($RuntimeStress -and -not $env:RTI_LICENSE_FILE) { throw 'RTI_LICENSE_FILE로 유효한 라이선스를 지정하세요.' }
 if ($Docker) {
-    $context = Split-Path $repo -Parent
+    $context = $repo
     $tag = 'signal-forge-ddsclient-integration:' + (Get-Date -Format 'yyyyMMddHHmmss')
     & docker build --target integration-tests -f (Join-Path $repo 'Dockerfile') -t $tag $context
     if ($LASTEXITCODE -ne 0) { throw 'Integration image build failed.' }

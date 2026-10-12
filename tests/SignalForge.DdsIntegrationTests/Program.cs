@@ -9,6 +9,8 @@ using DdsAmbassador.DDSClient;
 using DdsModules_DDSSim.MSG;
 using Microsoft.Extensions.Logging.Abstractions;
 
+if (args.Contains("--module-groups-rti")) { await MessageSelectionProbe.RunRti(); return; }
+if (args.Contains("--message-selection")) { await MessageSelectionProbe.Run(); return; }
 if (args.Contains("--settings-regression")) { await SettingsRegressionProbe.Run(); return; }
 if (args.Contains("--module-rti-probe")) { await SettingsRegressionProbe.RunRti(); return; }
 if (args.Contains("--module-catalog")) { Console.WriteLine(string.Join(",", BuiltMessageRegistry.Modules.Select(module => module.Module.Name + ":" + module.Module.Version))); return; }

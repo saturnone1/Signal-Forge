@@ -1,0 +1,54 @@
+# 신뢰하는 이 프로젝트 전용 Windows Shell Runner(PowerShell 7)를 사용한다.
+# NDDSHOME은 Runner의 RTI 설치 경로, Harbor 계정은 마스킹·보호 변수로 지정한다.
+stages: [verify, image, deploy]
+
+default:
+  tags: [dds-windows]
+
+variables:
+  GIT_SUBMODULE_STRATEGY: recursive
+  GIT_SUBMODULE_FORCE_HTTPS: "true"
+  HARBOR_REGISTRY: "harbor.mits3.internal"
+  HARBOR_PROJECT: "mits3"
+  K8S_NAMESPACE: "signal-forge"
+
+verify:
+  stage: verify
+  script:
+    - ./eng/prepare-ddsclient.ps1
+    - dotnet build tests/SignalForge.DdsIntegrationTests/SignalForge.DdsIntegrationTests.csproj -c Release --configfile nuget.config -p:DirectoryBuildPropsPath="$env:CI_PROJECT_DIR/eng/Integration.Build.props"
+    - dotnet artifacts/integration/SignalForge.DdsIntegrationTests/bin/Release/net9.0/SignalForge.DdsIntegrationTests.dll --message-selection
+    - dotnet artifacts/integration/SignalForge.DdsIntegrationTests/bin/Release/net9.0/SignalForge.DdsIntegrationTests.dll --settings-regression
+    - dotnet artifacts/integration/SignalForge.DdsIntegrationTests/bin/Release/net9.0/SignalForge.DdsIntegrationTests.dll
+    - dotnet build tests/SignalForge.SmokeTests/SignalForge.SmokeTests.csproj -c Release --configfile nuget.config -p:DirectoryBuildPropsPath="$env:CI_PROJECT_DIR/eng/Integration.Build.props"
+    - dotnet artifacts/integration/SignalForge.SmokeTests/bin/Release/net9.0/SignalForge.SmokeTests.dll
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - dependencies/DDSClient/DDS_Nuget/generated/
+    exclude:
+      - dependencies/DDSClient/DDS_Nuget/generated/**/bin/**/*
+      - dependencies/DDSClient/DDS_Nuget/generated/**/obj/**/*
+
+image:
+  stage: image
+  needs:
+    - job: verify
+      artifacts: true
+  rules:
+    - if: '$CI_COMMIT_REF_PROTECTED == "true"'
+  script:
+    - ./eng/push-harbor-image.ps1
+
+# 공유 환경은 자동 변경하지 않고, 준비된 환경만 수동 배포 작업으로 갱신한다.
+deploy:
+  stage: deploy
+  needs: [image]
+  rules:
+    - if: '$CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+  script:
+    - ./eng/deploy-kubernetes.ps1
+  environment:
+    name: mits3
+  resource_group: signal-forge-mits3

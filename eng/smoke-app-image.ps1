@@ -36,7 +36,7 @@ try {
     while ([DateTime]::UtcNow -lt $deadline) {
         try {
             $health = Get-SmokeResponse '/health'
-            if ($health.Status -eq 200 -and $health.Body -match '"status":"connected"') { $ready = $true; break }
+            if ($health.Status -eq 200 -and $health.Body -match '"status":"ready"') { $ready = $true; break }
         } catch { Start-Sleep -Milliseconds 250 }
     }
     if (-not $ready) { throw 'App health did not become ready within 30 seconds.' }

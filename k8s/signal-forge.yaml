@@ -45,7 +45,8 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: signal-forge
-          image: signal-forge:2026.08.30
+          # 최초 배포 전에 검증된 실제 커밋 태그로 바꾼다. latest는 사용하지 않는다.
+          image: harbor.mits3.internal/mits3/signal-forge:REPLACE_WITH_COMMIT_SHA
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -57,6 +58,10 @@ spec:
               value: http://+:5226
             - name: DdsProfiles__StoragePath
               value: /app/data/dds-profiles.json
+            - name: SIGNAL_FORGE_MODULE_DIRECTORY
+              value: /app/data/modules
+            - name: RTI_LICENSE_FILE
+              value: /run/rti/rti_license.dat
           envFrom:
             - secretRef:
                 name: signal-forge-access
@@ -66,6 +71,9 @@ spec:
               mountPath: /app/data
             - name: dds-shm
               mountPath: /dev/shm
+            - name: rti-license
+              mountPath: /run/rti
+              readOnly: true
           readinessProbe:
             httpGet:
               path: /health
@@ -94,6 +102,8 @@ spec:
             capabilities:
               drop:
                 - ALL
+      imagePullSecrets:
+        - name: harbor-pull
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -102,6 +112,12 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: 256Mi
+        - name: rti-license
+          secret:
+            secretName: rti-license
+            items:
+              - key: rti_license.dat
+                path: rti_license.dat
 ---
 apiVersion: v1
 kind: Service
