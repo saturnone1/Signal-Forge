@@ -30,7 +30,7 @@ verify:
       - dependencies/DDSClient/DDS_Nuget/generated/**/bin/**/*
       - dependencies/DDSClient/DDS_Nuget/generated/**/obj/**/*
 
-image:
+publish-image:
   stage: image
   needs:
     - job: verify
@@ -43,7 +43,7 @@ image:
 # 공유 환경은 자동 변경하지 않고, 준비된 환경만 수동 배포 작업으로 갱신한다.
 deploy:
   stage: deploy
-  needs: [image]
+  needs: [publish-image]
   rules:
     - if: '$CI_COMMIT_REF_PROTECTED == "true"'
       when: manual

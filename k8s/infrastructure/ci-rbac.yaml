@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: Namespace
+metadata: { name: signal-forge-build, labels: { app.kubernetes.io/part-of: signal-forge-ci-test } }
+---
+apiVersion: v1
+kind: Namespace
+metadata: { name: signal-forge, labels: { app.kubernetes.io/part-of: signal-forge-ci-test } }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: signal-forge-ci, namespace: signal-forge-build }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: image-publisher, namespace: signal-forge-build }
+rules:
+  - apiGroups: ['']
+    resources: [pods, secrets]
+    verbs: [get, list, watch, create, patch, delete]
+  - apiGroups: ['']
+    resources: [pods/exec]
+    verbs: [get, create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: image-publisher, namespace: signal-forge-build }
+subjects: [{ kind: ServiceAccount, name: signal-forge-ci, namespace: signal-forge-build }]
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: image-publisher }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: harbor-service-reader, namespace: mits3-ci }
+rules:
+  - apiGroups: ['']
+    resources: [services]
+    resourceNames: [harbor]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: harbor-service-reader, namespace: mits3-ci }
+subjects: [{ kind: ServiceAccount, name: signal-forge-ci, namespace: signal-forge-build }]
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: harbor-service-reader }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: signal-forge-deployer, namespace: signal-forge }
+rules:
+  - apiGroups: ['']
+    resources: [secrets]
+    resourceNames: [rti-license, harbor-pull]
+    verbs: [get]
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [signal-forge]
+    verbs: [get, watch, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: signal-forge-deployer, namespace: signal-forge }
+subjects: [{ kind: ServiceAccount, name: signal-forge-ci, namespace: signal-forge-build }]
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: signal-forge-deployer }

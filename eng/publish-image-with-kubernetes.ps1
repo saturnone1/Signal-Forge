@@ -13,7 +13,8 @@ New-Item -ItemType Directory -Path $scratch -Force | Out-Null
 $archive = Join-Path $scratch 'image.tar'
 & docker save -o $archive $Image
 if ($LASTEXITCODE -ne 0) { throw '이미지 보관 파일 생성에 실패했습니다.' }
-$registryIp = & kubectl --context $context -n $namespace get service harbor -o 'jsonpath={.spec.clusterIP}'
+$harborNamespace = if ($env:HARBOR_NAMESPACE) { $env:HARBOR_NAMESPACE } else { 'mits3-ci' }
+$registryIp = & kubectl --context $context -n $harborNamespace get service harbor -o 'jsonpath={.spec.clusterIP}'
 if ($LASTEXITCODE -ne 0 -or $registryIp -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw '검증용 Harbor 서비스 주소를 확인할 수 없습니다.' }
 $auth = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("${env:HARBOR_USER}:${env:HARBOR_PASSWORD}"))
 $dockerConfig = @{ auths = @{ $env:HARBOR_REGISTRY = @{ auth = $auth } } } | ConvertTo-Json -Depth 6 -Compress
