@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify repository inputs
+        run: |
+          python - <<'PYCODE'
+          import subprocess
+          from pathlib import Path
+          from xml.etree import ElementTree
+          paths = subprocess.check_output(['git','ls-files','-z']).decode().split('\0')
+          xml = [path for path in paths if Path(path).suffix.lower() in {'.csproj','.props','.targets','.xml','.config'} and Path(path).is_file()]
+          assert xml, 'No tracked XML project inputs'
+          for path in xml: ElementTree.parse(path)
+          print(f'Parsed {len(xml)} XML inputs')
+          PYCODE
+          python -m json.tool appsettings.json >/dev/null
+
+  ci-gate:
+    name: CI Gate
+    if: ${{ always() }}
+    needs: [verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all CI jobs to pass
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        run: exit 1
